@@ -17,9 +17,7 @@ app = FastAPI(
     openapi_url="/api/docs/openapi.json",
 )
 
-app.include_router(auth_router, tags=["authentication"])
-
-app.mount("/media", StaticFiles(directory="media"), name="media")
+app.include_router(auth_router)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 

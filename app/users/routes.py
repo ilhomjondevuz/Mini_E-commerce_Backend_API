@@ -11,8 +11,7 @@ from app.db.database import get_db
 
 auth_router = APIRouter(
     prefix="/users",
-    tags=["users"],
-    responses={404: {"description": "Not found"}},
+    tags=["authentication"]
 )
 
 UPLOAD_DIR = "media/avatars"
@@ -54,8 +53,9 @@ def save_avatar(avatar: UploadFile, content: bytes) -> str:
     return f"/media/avatars/{str(avatar.filename)}"
 
 
-@auth_router.post("/register")
+@auth_router.post("/register", status_code=201)
 async def user_register(
+    request: Request,
     username: str = Form(min_length=3, max_length=20),
     email_or_phone: str | None = Form(None),
     fullname: str | None = Form(None),
@@ -65,7 +65,6 @@ async def user_register(
     password2: str = Form(min_length=8, max_length=200),
     avatar: UploadFile | None = File(None),
     db: AsyncSession = Depends(get_db),
-    request: Request = Depends(auth_router)
 ):
     await check_password(password1, password2)
 
@@ -86,13 +85,25 @@ async def user_register(
         avatar_path_url = save_avatar(avatar, content)
 
     if re.fullmatch(PHONE_REGEX, email_or_phone):
-        AUTH_TYPE = AuthType.EMAIL
+        AUTH_TYPE = AuthType.PHONE
         phone = email_or_phone
         email = None
+        existing = await db.execute(select(User).where(User.phone == email_or_phone))
+        if existing.scalar_one_or_none():
+            raise HTTPException(
+                status_code=400,
+                detail="Telefon raqam bilan ro'yxatdan o'tilgan!"
+            )
     elif re.fullmatch(EMAIL_REGEX, email_or_phone):
         AUTH_TYPE = AuthType.EMAIL
         phone = None
         email = email_or_phone
+        existing = await db.execute(select(User).where(User.email == email_or_phone))
+        if existing.scalar_one_or_none():
+            raise HTTPException(
+                status_code=400,
+                detail="Email bilan ro'yxatdan o'tilgan!"
+            )
     else:
         raise HTTPException(
             status_code=400,
@@ -117,13 +128,16 @@ async def user_register(
     await db.refresh(new_user)
 
     host = str(request.base_url).rstrip("/")
-
-    return {
+    resp_data = {
         "id": new_user.id,
         "username": new_user.username,
         "email": new_user.email,
         "phone": new_user.phone,
         "role": new_user.role,
-        "avatar": host + new_user.avatar,
         "auth_type": new_user.auth_type
     }
+
+    if avatar_path_url is not None:
+        resp_data["avatar"] = host + new_user.avatar
+
+    return resp_data
