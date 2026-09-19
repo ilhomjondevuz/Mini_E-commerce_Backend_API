@@ -5,9 +5,13 @@ from fastapi import APIRouter, Form, File, UploadFile, HTTPException, Depends, R
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from passlib.context import CryptContext
+from starlette import status
 
+from app.core.jwt_tokens import get_current_user
+from app.core.security import create_access_token, create_refresh_token
 from .models import UserRole, User, AuthType
 from app.db.database import get_db
+from .schemas import LoginModel
 
 auth_router = APIRouter(
     prefix="/users",
@@ -22,6 +26,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 PHONE_REGEX = r"^(\+998)?[389][0-9]{8}$"
 EMAIL_REGEX = r"[^@ \t\r\n]+@[^@ \t\r\n]+\.[^@ \t\r\n]+"
+USERNAME_REGEX = r"^[a-z0-9_-]{3,20}$"
 
 
 async def check_password(password1: str, password2: str) -> bool:
@@ -141,3 +146,52 @@ async def user_register(
         resp_data["avatar"] = host + new_user.avatar
 
     return resp_data
+
+@auth_router.post("/login", status_code=200)
+async def user_login(
+    request: Request,
+    login_model: LoginModel,
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    user_input = login_model.user_input
+    password = login_model.password
+
+    if re.fullmatch(PHONE_REGEX, user_input):
+        field = User.phone
+    elif re.fullmatch(EMAIL_REGEX, user_input):
+        field = User.email
+    elif re.fullmatch(USERNAME_REGEX, user_input):
+        field = User.username
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Iltimos, username, telefon raqam yoki email kiriting!"
+        )
+
+    existing = await db.execute(select(User).where(field == user_input))
+    user = existing.scalar_one_or_none()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi!")
+
+    if not pwd_context.verify(password, user.password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect password!"
+        )
+
+    return {
+        "token_type": "bearer",
+        "access": create_access_token(data={"sub": str(user.id)}),
+        "refresh": create_refresh_token(data={"sub": str(user.id)})
+    }
+
+@auth_router.get("/me")
+async def read_current_user(current_user: User = Depends(get_current_user)):
+    return {
+        "id": current_user.id,
+        "username": current_user.username,
+        "email": current_user.email,
+        "phone": current_user.phone,
+        "fullname": current_user.fullname,
+    }
