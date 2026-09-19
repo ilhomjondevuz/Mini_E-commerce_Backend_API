@@ -5,6 +5,9 @@ from fastapi.responses import FileResponse
 from fastapi import FastAPI, Request
 from starlette.staticfiles import StaticFiles
 
+from .media.routes import media_router
+from .users.routes import auth_router
+
 app = FastAPI(
     title="Mini E-commerce Backend API",
     description="Mini ecommerce App API description",
@@ -14,9 +17,14 @@ app = FastAPI(
     openapi_url="/api/docs/openapi.json",
 )
 
+app.include_router(auth_router, tags=["authentication"])
+
+app.mount("/media", StaticFiles(directory="media"), name="media")
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.mount("/media", StaticFiles(directory="media"), name="media")
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():

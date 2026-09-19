@@ -6,6 +6,9 @@ from sqlalchemy import Enum as SQLAlchemyEnum
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
+from app.orders.models import Order
+from app.payments.models import ShippingAddress
+from app.reviews.models import Review
 
 
 class UserRole(str, enum.Enum):
@@ -39,10 +42,10 @@ class User(Base):
     role = Column(SQLAlchemyEnum(UserRole, name="user_role"), nullable=False, default=UserRole.ORDINARY)
     auth_type = Column(SQLAlchemyEnum(AuthType, name="auth_type"), nullable=False)
     password = Column(String(255), nullable=False)
-    addresses = relationship("Address", back_populates="user", cascade="all, delete-orphan")
-    reviews = relationship("Review", back_populates="user", cascade="all, delete-orphan")
-    orders = relationship("Order", back_populates="user", cascade="all, delete-orphan")
-    shipping_addresses = relationship("ShippingAddress", back_populates="user", cascade="all, delete-orphan")
+    address = relationship('Address', back_populates="user", cascade="all, delete-orphan")
+    reviews = relationship(Review, back_populates="user", cascade="all, delete-orphan")
+    orders = relationship(Order, back_populates="user", cascade="all, delete-orphan")
+    shipping_addresses = relationship(ShippingAddress, back_populates="user", cascade="all, delete-orphan")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -58,7 +61,7 @@ class Address(Base):
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False)
-    user = relationship("User", back_populates="addresses")
+    user = relationship(User, back_populates="address")
     title = Column(SQLAlchemyEnum(AddressType, name="address_type"), nullable=False, default=AddressType.home)
     region = Column(String(50), nullable=False, unique=True)
     city = Column(String(50), nullable=False, unique=True)
