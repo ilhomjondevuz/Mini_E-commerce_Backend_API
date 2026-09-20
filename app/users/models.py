@@ -1,9 +1,10 @@
 import enum
 import uuid
+from datetime import datetime
 
 from sqlalchemy import Column, String, DateTime, CheckConstraint, func, ForeignKey, Integer, Boolean
 from sqlalchemy import Enum as SQLAlchemyEnum
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, mapped_column, Mapped
 
 from app.db.database import Base
 from app.orders.models import Order
@@ -31,6 +32,8 @@ class User(Base):
             name="check_auth_type_matches_contact",
         ),
     )
+    reset_code: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    reset_code_expires: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     username = Column(String(20), nullable=False, unique=True)
